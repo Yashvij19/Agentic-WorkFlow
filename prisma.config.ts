@@ -3,12 +3,20 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+// Neon & Supabase Pooler Guard:
+// PgBouncer in transaction mode does not support session-level advisory locks during 'prisma migrate deploy'.
+// Automatically strip '-pooler' from the database URL for migrations if DIRECT_URL is not explicitly provided.
+const rawUrl = process.env["DIRECT_URL"] || process.env["DATABASE_URL"] || "";
+const migrationDatabaseUrl = rawUrl.includes("-pooler.")
+  ? rawUrl.replace("-pooler.", ".")
+  : rawUrl;
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    url: migrationDatabaseUrl || process.env["DATABASE_URL"],
   },
 });
