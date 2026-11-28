@@ -551,6 +551,15 @@ const processWorkflow = async (job: Job) => {
             }
           }
         }
+
+        // 🌟 If this is the entry-point Trigger node and external API inputs were supplied, override default canvas payload!
+        if (node.type === 'input' && currentExecution.initialInput && typeof currentExecution.initialInput === 'object') {
+          const extInput = currentExecution.initialInput as Record<string, any>;
+          if (Object.keys(extInput).length > 0) {
+            rawOutput = extInput;
+          }
+        }
+
         stepResult = rawOutput;
       }
 

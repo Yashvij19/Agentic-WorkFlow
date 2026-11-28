@@ -22,7 +22,8 @@ import {
   Info,
   AlertTriangle,
   Lightbulb,
-  CheckCircle2
+  CheckCircle2,
+  Globe
 } from 'lucide-react';
 import { 
   DOCUMENTATION_CATEGORIES, 
@@ -88,6 +89,7 @@ export default function DocumentationPage() {
       case 'Boxes': return <Boxes className="w-4 h-4 text-indigo-400" />;
       case 'ShieldCheck': return <ShieldCheck className="w-4 h-4 text-emerald-400" />;
       case 'RefreshCw': return <RefreshCw className="w-4 h-4 text-amber-400" />;
+      case 'Globe': return <Globe className="w-4 h-4 text-sky-400" />;
       default: return <BookOpen className="w-4 h-4 text-slate-400" />;
     }
   };

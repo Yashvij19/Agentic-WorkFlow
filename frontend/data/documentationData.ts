@@ -455,5 +455,114 @@ export const DOCUMENTATION_CATEGORIES: DocCategory[] = [
         ]
       }
     ]
+  },
+  {
+    id: 'integrations-api',
+    title: 'INTEGRATIONS & HEADLESS API',
+    iconName: 'Globe',
+    articles: [
+      {
+        id: 'headless-api-triggering',
+        title: 'Headless Workflow Trigger API',
+        category: 'INTEGRATIONS & HEADLESS API',
+        badge: 'REST API v1',
+        description:
+          'Trigger and execute your workflows programmatically from external web applications, microservices, mobile backends, or CI/CD pipelines using secure API keys.',
+        sections: [
+          {
+            id: 'what-is-headless-triggering',
+            title: 'What is Headless Triggering?',
+            content:
+              'Headless execution lets you run your visual workflows from the outside world without touching the canvas UI.\n\nWhether you are building a customer-facing chatbot, an automated invoice parser, or a scheduled data pipeline, you can trigger any workflow with a standard HTTP POST request from your existing software stack.\n\nEvery request is authenticated via high-entropy API keys (`ak_live_...`) with strict organizational multi-tenancy and automatic rate limiting.',
+            callout: {
+              type: 'important',
+              title: 'Zero Latency Handshake',
+              text: 'When an external request arrives, Fastify verifies your API key hash in microseconds, loads your dynamic inputs into memory, and queues the job into BullMQ for distributed execution.'
+            }
+          },
+          {
+            id: 'generating-api-keys',
+            title: 'Generating and Scoping API Keys',
+            content:
+              'To generate an API key:\n1. Open your workflow in the visual canvas.\n2. Click the \'Integrate\' (terminal icon) button in the top canvas navigation bar.\n3. Click \'+ New Key\', enter a descriptive name (e.g. \'Production Backend Service\'), and select its scope:\n   • This Workflow Only (Recommended): The key can only trigger this specific workflow ID.\n   • Entire Organization: The key can trigger any active workflow belonging to your organization.\n4. Click \'Generate Secret Key\'. Copy the secret key immediately—it is displayed only once for security!',
+            callout: {
+              type: 'warning',
+              title: 'Store Keys Safely',
+              text: 'Never commit raw API keys to public Git repositories. Store them as environment variables (e.g. AETHERFLOW_API_KEY) in your application.'
+            }
+          },
+          {
+            id: 'calling-the-api-code-examples',
+            title: 'Code Examples (cURL, Node.js, Python)',
+            content:
+              'You can trigger workflows in two execution modes:\n\n1. Synchronous Mode (?sync=true):\nHolds the HTTP connection open until the AI agent completes and returns the final answer directly in the response payload (up to 25s).\n\n2. Asynchronous Mode (Default):\nImmediately returns an HTTP 202 Accepted status with an executionId and pollUrl, freeing your application thread.',
+            codeSnippet: {
+              language: 'bash',
+              code: `# Synchronous Execution (Returns final AI answer immediately)
+curl -X POST "https://your-domain.com/api/v1/workflows/YOUR_WORKFLOW_ID/trigger?sync=true" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer ak_live_YOUR_SECRET_KEY" \
+  -d '{
+    "inputs": {
+      "city": "Tokyo",
+      "country": "Japan"
+    }
+  }'`
+            }
+          },
+          {
+            id: 'accessing-dynamic-inputs-on-canvas',
+            title: 'Accessing Dynamic Inputs on the Canvas',
+            content:
+              'Any data you send inside the \'inputs\' object in your cURL or REST call is globally available to all nodes on the canvas.\n\nHow to reference your dynamic input keys in downstream nodes:\n• Method A (Universal Shortcut): Use {{$input.your_key}} (e.g. {{$input.city}}, {{$input.country}}).\n• Method B (Trigger Node ID): Use {{TRIGGER_NODE_ID.output.your_key}} (e.g. {{node_123.output.city}}).\n\nEven if you do not have a Webhook Trigger node on the canvas, the global {{$input}} variable is automatically populated before any node begins execution!'
+          }
+        ]
+      },
+      {
+        id: 'webhooks-and-key-security',
+        title: 'Webhooks & API Key Management',
+        category: 'INTEGRATIONS & HEADLESS API',
+        badge: 'Enterprise Security',
+        description:
+          'Configure automated webhook callbacks, verify cryptographic signatures, and manage key lifecycles with instant revocation.',
+        sections: [
+          {
+            id: 'automated-webhooks',
+            title: 'Automated Webhook Callbacks',
+            content:
+              'For heavy workflows that take 30 to 60 seconds to process, do not hold HTTP connections open. Instead, provide a \'webhookUrl\' in your trigger request:\n\nWhen the workflow finishes, our background workers immediately dispatch an HTTP POST request to your webhook URL containing the complete results.',
+            codeSnippet: {
+              language: 'json',
+              code: `{
+  "event": "workflow.completed",
+  "executionId": "de58506b-e7a3-437a-a236-d6806643ee70",
+  "workflowId": "0bafce00-3661-472f-b1aa-6e6d6e14e49c",
+  "organizationId": "org_abc123",
+  "status": "COMPLETED",
+  "output": "Executive Travel Directive for Tokyo...",
+  "completedAt": "2026-11-29T04:15:36.066Z"
+}`
+            }
+          },
+          {
+            id: 'signature-verification',
+            title: 'Cryptographic HMAC-SHA256 Signature Verification',
+            content:
+              'To ensure that incoming webhooks genuinely originate from AetherFlow and have not been intercepted or forged, every webhook payload is signed with an HMAC-SHA256 cryptographic signature in the \'X-Workflow-Signature\' header.\n\nHeader Format: t=1732853736,v1=5d41402abc4b2a76b9719d911017c592...\n\nTo verify in your backend:\n1. Extract timestamp (t) and signature (v1).\n2. Compute HMAC-SHA256(signingSecret, t + \'.\' + rawBody).\n3. Perform a constant-time comparison against v1.',
+            callout: {
+              type: 'tip',
+              title: 'Replay Attack Protection',
+              text: 'Always reject webhooks with timestamps older than 5 minutes to protect against replay attacks.'
+            }
+          },
+          {
+            id: 'revocation-and-lifecycle',
+            title: 'Key Revocation & Lifecycle Management',
+            content:
+              'Security best practices require the ability to instantly decommission compromised credentials:\n\n• Revoking Keys: Inside the \'Integrate\' modal on the canvas, click the \'Revoke\' button next to any key. The key is deactivated in 0 milliseconds across all distributed gateway instances.\n• Hard Deletion: Click the trash icon to permanently remove old, unused keys.\n• Rate Limiting Guard: Every API key is strictly rate-limited to 60 requests per minute to prevent accidental loops or denial-of-service abuse.'
+          }
+        ]
+      }
+    ]
   }
 ];
