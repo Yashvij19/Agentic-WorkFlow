@@ -39,6 +39,7 @@ model Organization {
   idempotencyKeys IdempotencyKey[]
 
   executions      WorkflowExecution[]
+  apiKeys         ApiKey[]
 
    // Add these two relation fields here:
   knowledgeSources KnowledgeSource[]
@@ -69,6 +70,7 @@ model User {
   createdWorkflows  Workflow[]
   triggeredExecutions WorkflowExecution[]
   createdKnowledgeSources KnowledgeSource[]
+  createdApiKeys    ApiKey[]
 }
 
 
@@ -122,6 +124,7 @@ model Workflow {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   executions      WorkflowExecution[]
+  apiKeys         ApiKey[]
 
   createdByUserId String
   creator User  @relation(fields:[createdByUserId] , references:[id] , onDelete:Cascade)
@@ -158,6 +161,17 @@ model WorkflowExecution {
   // Triggerer link
   triggeredByUserId String?
   triggeredByUser   User?        @relation(fields: [triggeredByUserId], references: [id], onDelete: Cascade)
+
+  // Headless integration inputs & outputs
+  initialInput        Json?
+  finalOutput         Json?
+  webhookUrl          String?
+  webhookStatus       String?      // PENDING, DELIVERED, FAILED
+  webhookResponseCode Int?
+
+  // API Key trigger tracking
+  triggeredByApiKeyId String?
+  triggeredByApiKey   ApiKey?      @relation(fields: [triggeredByApiKeyId], references: [id], onDelete: SetNull)
 
   ragTraces      RagTrace[]
 }
@@ -279,4 +293,31 @@ model RagTrace {
   createdAt      DateTime     @default(now())
   executionId    String
 execution      WorkflowExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+}
+
+model ApiKey {
+  id             String            @id @default(uuid())
+  name           String
+  keyHash        String            @unique // SHA-256 hash of the raw token (raw token is never persisted)
+  keyPrefix      String            // Human-readable prefix (e.g. "ak_live_a1b2...") for display in UI
+
+  // Multi-tenant isolation link
+  organizationId String
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  // Optional: Restrict key exclusively to a single workflow (Least Privilege)
+  workflowId     String?
+  workflow       Workflow?         @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  createdByUserId String?
+  createdByUser   User?            @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  isActive       Boolean           @default(true)
+  lastUsedAt     DateTime?
+  createdAt      DateTime          @default(now())
+
+  executions     WorkflowExecution[]
+
+  @@index([organizationId])
+  @@index([keyHash])
 }
