@@ -38,3 +38,10 @@ Thumbs.db
 
 # Generated Prisma Client
 /src/generated/prisma
+
+GEMINI.md
+task.md
+nextPlan.md
+implementation_plan.md
+implementation_plan_rag.md
+implementation_plan_3.md
