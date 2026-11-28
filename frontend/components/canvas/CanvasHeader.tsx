@@ -3,7 +3,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Pause, Play, ChevronLeft } from 'lucide-react';
+import { Pause, Play, ChevronLeft, Globe } from 'lucide-react';
 
 interface CanvasHeaderProps {
   title: string;
@@ -16,6 +16,7 @@ interface CanvasHeaderProps {
   onToggleStatus?: (newStatus: 'ACTIVE' | 'PAUSED') => void;
   onSave: () => void;
   onExecute: () => void;
+  onIntegrate?: () => void;
 }
 
 export default function CanvasHeader({
@@ -29,6 +30,7 @@ export default function CanvasHeader({
   onToggleStatus,
   onSave,
   onExecute,
+  onIntegrate,
 }: CanvasHeaderProps) {
   const isPaused = workflowStatus === 'PAUSED';
 
@@ -91,6 +93,17 @@ export default function CanvasHeader({
               <span>Pause</span>
             </button>
           )
+        )}
+
+        {onIntegrate && (
+          <button
+            onClick={onIntegrate}
+            className="px-3 py-2 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-300 text-xs font-semibold rounded-lg transition flex items-center gap-1.5 cursor-pointer"
+            title="Integrate via Public API / Webhook"
+          >
+            <Globe className="w-3.5 h-3.5 text-purple-400" />
+            <span>Integrate</span>
+          </button>
         )}
 
         {canEdit && (

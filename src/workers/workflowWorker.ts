@@ -5,6 +5,7 @@ import { prisma } from '../utils/db'
 import { injectVariables } from "../utils/interpolation";
 import 'dotenv/config';
 import { nodeRegistry, ExecutionContext } from '../nodes';
+import { dispatchWebhook } from '../utils/webhook';
 
 /**
  * 🛡️ Determines whether an error is permanent (unrecoverable)
@@ -223,15 +224,15 @@ const processWorkflow = async (job: Job) => {
     console.log(`🎯 [Worker] Target execution node: ${targetNodeId}`);
   }
 
-  // 1. Mark the execution state as RUNNING in DB
-  await prisma.workflowExecution.update({
+  // 1. Mark the execution state as RUNNING in DB and load trigger inputs
+  const currentExecution = await prisma.workflowExecution.update({
     where: {
       id: executionId
     },
     data: {
       status: 'RUNNING'
     }
-  })
+  });
 
 
   // 2. Load the workflow from DB
@@ -301,6 +302,13 @@ const processWorkflow = async (job: Job) => {
   const workflowContext: Record<string, any> = {};
   const completedNodes = new Set<string>();
 
+  // 🌟 Hydrate external API trigger inputs into workflow memory
+  if (currentExecution.initialInput && typeof currentExecution.initialInput === 'object') {
+    workflowContext['$trigger'] = currentExecution.initialInput;
+    workflowContext['$input'] = currentExecution.initialInput;
+    workflowContext['inputs'] = currentExecution.initialInput;
+  }
+
   pastLogs.forEach(log => {
     if (log.status === 'COMPLETED') {
       completedNodes.add(log.nodeId);
@@ -361,6 +369,11 @@ const processWorkflow = async (job: Job) => {
         parentEdges.forEach((e: any) => {
           directInputs[e.source] = workflowContext[e.source]?.output ?? workflowContext[e.source];
         });
+      } else {
+        // 🌟 Root node with 0 parent edges: pass trigger inputs automatically!
+        if (workflowContext['$trigger']) {
+          directInputs = workflowContext['$trigger'];
+        }
       }
 
       // 3. Build the Execution Context (The Toolbox)
@@ -618,14 +631,33 @@ const processWorkflow = async (job: Job) => {
 
 
   // If we exit the loop, the entire workflow is done!
+  // Extract final output: use the output of the terminal (last) executed node, or full context
+  const lastExecutedNode = nodesToExecute[nodesToExecute.length - 1];
+  const finalOutput = lastExecutedNode ? (workflowContext[lastExecutedNode.id]?.output ?? workflowContext[lastExecutedNode.id]) : workflowContext;
+
   await prisma.workflowExecution.update({
     where: { id: executionId },
     data: {
       status: 'COMPLETED',
+      finalOutput: finalOutput ?? null,
       completedAt: new Date()
     }
   });
-  return { success: true };
+
+  // 🚀 Dispatch Webhook if configured
+  if (currentExecution.webhookUrl) {
+    await dispatchWebhook(currentExecution.webhookUrl, {
+      event: 'workflow.completed',
+      executionId,
+      workflowId,
+      organizationId: orgId,
+      status: 'COMPLETED',
+      output: finalOutput,
+      completedAt: new Date().toISOString()
+    }, executionId);
+  }
+
+  return { success: true, finalOutput };
 
 }
 // Initialize the Worker
@@ -665,6 +697,26 @@ worker.on("failed", async (job, err) => {
         completedAt: new Date()
       }
     });
+
+    try {
+      const failedExec = await prisma.workflowExecution.findUnique({
+        where: { id: executionId },
+        select: { webhookUrl: true, workflowId: true, organizationId: true }
+      });
+      if (failedExec?.webhookUrl) {
+        await dispatchWebhook(failedExec.webhookUrl, {
+          event: 'workflow.failed',
+          executionId,
+          workflowId: failedExec.workflowId,
+          organizationId: failedExec.organizationId,
+          status: 'FAILED',
+          error: err.message,
+          completedAt: new Date().toISOString()
+        }, executionId);
+      }
+    } catch (whErr: any) {
+      console.warn(`Failed to dispatch failure webhook: ${whErr.message}`);
+    }
   } else {
     console.warn(`⚠️ [Retry] Job ${executionId} failed with transient error (Attempt ${job.attemptsMade}/${job.opts.attempts || 3}). Retrying in a few seconds...`);
   }

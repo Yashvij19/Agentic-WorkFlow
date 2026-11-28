@@ -10,6 +10,8 @@ import { workflowRoutes } from './routes/workflowRoutes';
 import { credentialRoutes } from './routes/credentialRoutes';
 import { adminRoutes } from './routes/adminRoutes';
 import { ragRoutes } from './routes/ragRoutes';
+import { apiKeyRoutes } from './routes/apiKeyRoutes';
+import { integrationRoutes } from './routes/integrationRoutes';
 import { prisma, pgPool } from './utils/db';
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret) {
@@ -112,7 +114,7 @@ server.register(fastifyRateLimit, {
     redis: redisConnection,
     skipOnError: true,
     allowList: (request: any) => {
-        return request.url === '/health' || request.url.startsWith('/api/workflow/live');
+        return request.url === '/health' || request.url.startsWith('/api/workflow/live') || request.url.startsWith('/api/v1/');
     },
     keyGenerator: (request: any) => {
         return request.user?.organizationId || request.ip;
@@ -224,6 +226,8 @@ server.register(workflowRoutes);
 server.register(credentialRoutes);
 server.register(adminRoutes);
 server.register(ragRoutes);
+server.register(apiKeyRoutes);
+server.register(integrationRoutes);
 
 // 🛡️ Global Error Handler: Prevents leaking stack traces or internal DB info in production
 server.setErrorHandler((error: any, request, reply) => {

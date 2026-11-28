@@ -30,6 +30,7 @@ import NodePalette from '../../../components/canvas/NodePalette';
 import PropertiesPanel from '../../../components/canvas/PropertiesPanel';
 import ExecutionHistory from '../../../components/canvas/ExecutionHistory';
 import TraceInspectorModal from '../../../components/canvas/TraceInspectorModal';
+import IntegrateWorkflowModal from '../../../components/canvas/IntegrateWorkflowModal';
 
 import CustomCodeNode from '../../../components/nodes/CustomCodeNode';
 import PythonCodeNode from '../../../components/nodes/PythonCodeNode';
@@ -83,6 +84,9 @@ export default function WorkflowWorkspace() {
     nodeId?: string | null;
     traceId?: string | null;
   }>({ isOpen: false });
+
+  // Integration Modal state
+  const [isIntegrateOpen, setIsIntegrateOpen] = useState(false);
 
 
     // Toast Notification State
@@ -634,6 +638,7 @@ export default function WorkflowWorkspace() {
         onToggleStatus={handleToggleStatus}
         onSave={() => handleSave(false)} // Pass explicit false!
         onExecute={handleExecute}
+        onIntegrate={() => setIsIntegrateOpen(true)}
       />
 
       {/* Top Banner Notice when Workflow is PAUSED */}
@@ -741,6 +746,14 @@ export default function WorkflowWorkspace() {
         executionId={traceModal.executionId}
         nodeId={traceModal.nodeId}
         traceId={traceModal.traceId}
+      />
+
+      {/* 6.1 Headless API & Webhook Integration Modal */}
+      <IntegrateWorkflowModal
+        isOpen={isIntegrateOpen}
+        onClose={() => setIsIntegrateOpen(false)}
+        workflowId={id}
+        workflowName={workflowName}
       />
                 {/* 7. Modern Floating Glassmorphic Toast Notification */}
       {toast && (
